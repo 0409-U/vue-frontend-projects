@@ -1,0 +1,661 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>我的订单 - 点餐系统</title>
+<link rel="stylesheet" href="/style.css" />
+<style>
+
+  :root{
+    --yellow:#ffd100;
+    --yellow2:#ffbd00;
+    --red:#ff4d4f;
+    --text:#222426;
+    --muted:#6b7280;
+    --border:#eeeeee;
+    --bg:#f6f6f6;
+    --shadow:0 10px 28px rgba(0,0,0,.08);
+    --soft-shadow:0 6px 18px rgba(0,0,0,.06);
+  }
+
+  body{
+    background:linear-gradient(180deg,#fff8df 0%,#f7f7f7 42%,#f3f4f6 100%);
+    color:var(--text);
+  }
+
+  .container{
+    width:min(1280px, calc(100% - 48px));
+    margin:0 auto;
+    padding:24px 0 32px;
+  }
+
+  .orders-hero{
+    position:relative;
+    overflow:hidden;
+    border:none;
+    border-radius:22px;
+    background:linear-gradient(135deg,#ffd100,#ffbd00);
+    box-shadow:0 14px 34px rgba(255,190,0,.24);
+    padding:26px 30px;
+    margin-bottom:22px;
+  }
+
+  .orders-hero::after{
+    content:"";
+    position:absolute;
+    right:-70px;
+    top:-90px;
+    width:240px;
+    height:240px;
+    border-radius:50%;
+    background:rgba(255,255,255,.28);
+  }
+
+  .orders-hero .title{
+    color:#1f2937;
+    font-size:32px;
+    font-weight:900;
+    margin-bottom:8px;
+  }
+
+  .orders-hero .subtle{
+    color:#4b5563;
+    font-weight:600;
+  }
+
+  .orders-hero .topbar-right{
+    position:relative;
+    z-index:2;
+    gap:12px;
+  }
+
+  .orders-hero .secondary,
+  .orders-hero .ghost{
+    background:#fff;
+    color:#222426;
+    border:1px solid rgba(255,255,255,.65);
+    box-shadow:0 8px 18px rgba(0,0,0,.08);
+    font-weight:700;
+  }
+
+  .orders-toolbar-card{
+    background:#fff;
+    border:1px solid var(--border);
+    border-radius:22px;
+    box-shadow:var(--soft-shadow);
+    padding:20px 22px;
+    margin-bottom:18px;
+  }
+
+  .toolbar-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:12px;
+    flex-wrap:wrap;
+  }
+
+  .toolbar-title{
+    font-size:24px;
+    font-weight:900;
+    color:#222426;
+    margin-bottom:4px;
+  }
+
+  .toolbar-sub{
+    color:#6b7280;
+    font-size:14px;
+  }
+
+  #refreshBtn{
+    border:none;
+    border-radius:999px;
+    background:#ff4d4f;
+    color:#fff;
+    height:42px;
+    padding:0 22px;
+    font-weight:800;
+    box-shadow:0 8px 18px rgba(255,77,79,.20);
+  }
+
+  .status-badge{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    min-width:72px;
+    padding:8px 14px;
+    border-radius:999px;
+    background:#fff7d6;
+    color:#9a6b00;
+    font-weight:800;
+  }
+
+  .status-0{ background:#fff7d6; color:#9a6b00; }
+  .status-1{ background:#fff7d6; color:#9a6b00; }
+  .status-2{ background:#eff6ff; color:#2563eb; }
+  .status-3{ background:#fff7ed; color:#ea580c; }
+  .status-4{ background:#f0fdf4; color:#16a34a; }
+  .status-5{ background:#fff1f0; color:#ff4d4f; }
+
+  .order-container-card{
+    background:transparent;
+    border:none;
+    box-shadow:none;
+    padding:0;
+  }
+
+  .order-card-list{
+    display:flex;
+    flex-direction:column;
+    gap:18px;
+  }
+
+  .order-card{
+    border:1px solid var(--border);
+    border-radius:22px;
+    background:#fff;
+    overflow:hidden;
+    box-shadow:var(--soft-shadow);
+  }
+
+  .order-card-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:12px;
+    padding:20px 22px;
+    background:linear-gradient(180deg,#fff,#fffdf3);
+    border-bottom:1px solid var(--border);
+    flex-wrap:wrap;
+  }
+
+  .order-no{
+    font-size:21px;
+    font-weight:900;
+    color:#222426;
+    margin-bottom:6px;
+  }
+
+  .order-card-body{
+    padding:22px;
+  }
+
+  .order-meta{
+    display:grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap:16px;
+    margin-bottom:20px;
+  }
+
+  .meta-item{
+    background:#fafafa;
+    border:1px solid #f0f0f0;
+    border-radius:16px;
+    padding:12px 14px;
+  }
+
+  .meta-item label{
+    display:block;
+    color:#6b7280;
+    font-size:13px;
+    margin-bottom:6px;
+  }
+
+  .meta-item div{
+    color:#111827;
+    font-weight:800;
+    line-height:1.6;
+  }
+
+  .detail-title{
+    font-size:18px;
+    font-weight:900;
+    margin-bottom:10px;
+    color:#222426;
+  }
+
+  .item-table-wrap{
+    overflow-x:auto;
+    border:1px solid #f0f0f0;
+    border-radius:16px;
+  }
+
+  .item-table-wrap table{
+    width:100%;
+    border-collapse:collapse;
+    background:#fff;
+  }
+
+  .item-table-wrap th,
+  .item-table-wrap td{
+    padding:13px 12px;
+    border-top:1px solid #f0f0f0;
+    text-align:left;
+    vertical-align:middle;
+  }
+
+  .item-table-wrap th{
+    background:#fffdf3;
+    color:#374151;
+    font-weight:900;
+  }
+
+  .item-thumb{
+    width:54px;
+    height:54px;
+    border-radius:12px;
+    object-fit:cover;
+    background:#f3f4f6;
+  }
+
+  .empty-box{
+    padding:60px 20px;
+    text-align:center;
+    color:#6b7280;
+    background:#fff;
+    border:1px dashed #d1d5db;
+    border-radius:22px;
+  }
+
+  .pay-btn{
+    margin-left:8px;
+    border:none;
+    border-radius:999px;
+    background:linear-gradient(135deg,#ffd100,#ffbd00);
+    color:#222426;
+    font-weight:900;
+    box-shadow:0 10px 20px rgba(255,190,0,.25);
+  }
+
+  .comment-btn{
+    padding:8px 14px;
+    font-size:14px;
+    border-radius:999px;
+    background:#fff7d6;
+    color:#7a5a00;
+    border:1px solid #ffe58f;
+    font-weight:800;
+  }
+
+  .order-amount{
+    font-size:24px;
+    font-weight:900;
+    color:#ff4d4f;
+  }
+
+
+  /* 评价弹窗 */
+  .comment-modal-mask{
+    position:fixed;
+    inset:0;
+    background:rgba(15,23,42,.45);
+    display:none;
+    align-items:center;
+    justify-content:center;
+    padding:20px;
+    z-index:9999;
+  }
+  .comment-modal-mask.show{ display:flex; }
+  .comment-modal{
+    width:min(460px, 96vw);
+    background:#fff;
+    border-radius:22px;
+    box-shadow:0 20px 60px rgba(15,23,42,.22);
+    padding:24px;
+  }
+  .comment-modal-title{
+    font-size:22px;
+    font-weight:900;
+    color:#222426;
+    margin-bottom:6px;
+  }
+  .comment-modal-sub{
+    color:#6b7280;
+    font-size:14px;
+    margin-bottom:18px;
+  }
+  .comment-form-row{ margin-bottom:14px; }
+  .comment-form-row label{
+    display:block;
+    font-weight:800;
+    color:#374151;
+    margin-bottom:8px;
+  }
+  #commentScore{
+    width:100%;
+    height:44px;
+    border-radius:14px;
+    border:1px solid #e5e7eb;
+    padding:0 12px;
+    outline:none;
+    background:#fffdf7;
+  }
+  #commentContent{
+    width:100%;
+    height:96px;
+    resize:vertical;
+    border-radius:14px;
+    border:1px solid #e5e7eb;
+    padding:12px;
+    outline:none;
+    line-height:1.6;
+    font-size:16px;
+    font-weight:500;
+    color:#1f2937;
+  }
+
+  #commentContent::placeholder{
+    color:#9ca3af;
+  }
+  #commentScore:focus,#commentContent:focus{
+    border-color:#ffd100;
+    box-shadow:0 0 0 4px rgba(255,209,0,.18);
+  }
+  .comment-modal-actions{
+    display:flex;
+    justify-content:flex-end;
+    gap:10px;
+    margin-top:18px;
+  }
+  .comment-submit-btn{
+    border:none;
+    border-radius:999px;
+    background:linear-gradient(135deg,#ffd100,#ffbd00);
+    color:#222426;
+    font-weight:900;
+    padding:10px 22px;
+    box-shadow:0 10px 20px rgba(255,190,0,.25);
+  }
+  .comment-cancel-btn{
+    border:1px solid #e5e7eb;
+    border-radius:999px;
+    background:#fff;
+    color:#374151;
+    font-weight:800;
+    padding:10px 20px;
+  }
+
+  @media (max-width: 900px){
+    .order-meta{ grid-template-columns: 1fr 1fr; }
+    .container{ width:min(100% - 24px, 1280px); }
+    .orders-hero{ padding:22px; }
+    .orders-hero .title{ font-size:26px; }
+  }
+  @media (max-width: 640px){
+    .order-meta{ grid-template-columns: 1fr; }
+  }
+
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="card header orders-hero">
+    <div>
+      <div class="title">我的订单</div>
+      <div class="subtle">查看历史订单、支付状态与菜品评价</div>
+    </div>
+    <div class="topbar-right">
+      <div class="subtle">当前用户：<span id="currentUser">加载中...</span></div>
+      <button class="secondary" id="backMenuBtn">返回点餐页</button>
+      <button class="ghost" id="logoutBtn">退出登录</button>
+    </div>
+  </div>
+
+  <div class="orders-toolbar-card">
+    <div class="toolbar-row">
+      <div>
+        <div class="toolbar-title">订单列表</div>
+        <div class="toolbar-sub">查看订单状态、支付记录和菜品评价</div>
+      </div>
+      <div><button id="refreshBtn">刷新</button></div>
+    </div>
+  </div>
+
+  <div id="pageMsg" class="message"></div>
+  <div class="order-container-card"><div id="orderContainer"></div></div>
+</div>
+
+
+<!-- 自定义评价弹窗：替代浏览器 prompt，避免出现 localhost:3000 显示 -->
+<div class="comment-modal-mask" id="commentModalMask">
+  <div class="comment-modal">
+    <div class="comment-modal-title">评价菜品</div>
+    <div class="comment-modal-sub" id="commentDishName">请选择菜品</div>
+
+    <div class="comment-form-row">
+      <label for="commentScore">评分</label>
+      <select id="commentScore">
+        <option value="5">5分 ⭐⭐⭐⭐⭐</option>
+        <option value="4">4分 ⭐⭐⭐⭐</option>
+        <option value="3">3分 ⭐⭐⭐</option>
+        <option value="2">2分 ⭐⭐</option>
+        <option value="1">1分 ⭐</option>
+      </select>
+    </div>
+
+    <div class="comment-form-row">
+      <label for="commentContent">评价内容</label>
+      <textarea id="commentContent" maxlength="80" placeholder="请输入简短评价，例如：味道不错，分量也可以。"></textarea>
+    </div>
+
+    <div class="comment-modal-actions">
+      <button class="comment-cancel-btn" id="cancelCommentBtn">取消</button>
+      <button class="comment-submit-btn" id="confirmCommentBtn">提交评价</button>
+    </div>
+  </div>
+</div>
+
+<script src="/app.js"></script>
+<script>
+  const pageMsg = document.getElementById('pageMsg');
+  const currentUserEl = document.getElementById('currentUser');
+  const orderContainer = document.getElementById('orderContainer');
+  const commentModalMask = document.getElementById('commentModalMask');
+  const commentDishNameEl = document.getElementById('commentDishName');
+  const commentScoreEl = document.getElementById('commentScore');
+  const commentContentEl = document.getElementById('commentContent');
+  let commentedKeySet = new Set();
+  let currentCommentOrderId = null;
+  let currentCommentDishId = null;
+  let currentCommentDishName = '';
+
+
+  function esc(v) { return String(v ?? '').replace(/[&<>\"]/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[s])); }
+  function yuan(v) { const n = Number(v); return Number.isNaN(n) ? '¥0.00' : ('¥' + n.toFixed(2)); }
+  function orderStatusText(status) {
+    const map = {0:'待支付',1:'已支付',2:'已接单',3:'制作中',4:'配送中',5:'已完成'};
+    return map[Number(status)] || ('未知状态(' + esc(status) + ')');
+  }
+  function orderStatusClass(status) { return 'status-badge status-' + Number(status); }
+
+  async function init() { await ensureLogin(); await loadOrders(); }
+  async function ensureLogin() {
+    const result = await request('/backend/api/user/current');
+    if (result.code !== 200 || !result.data) { location.href = '/user-login.html'; return; }
+    currentUserEl.textContent = result.data.realName || result.data.username || '用户';
+  }
+
+  async function loadMyComments() {
+    commentedKeySet = new Set();
+    try {
+      const result = await request('/backend/api/comment/my');
+      if (result.code === 200 && Array.isArray(result.data)) {
+        result.data.forEach(c => {
+          commentedKeySet.add(String(c.order_id || c.orderId) + '_' + String(c.dish_id || c.dishId));
+        });
+      }
+    } catch (e) {}
+  }
+
+  async function loadOrders() {
+    clearMessage(pageMsg);
+    orderContainer.innerHTML = '<div class="empty-box">正在加载订单...</div>';
+    try {
+      const result = await request('/backend/api/order/my');
+      if (result.code !== 200) {
+        orderContainer.innerHTML = '<div class="empty-box">订单加载失败</div>';
+        return showMessage(pageMsg, 'error', result.msg || '订单加载失败');
+      }
+      const list = result.data || [];
+      if (!list.length) {
+        orderContainer.innerHTML = '<div class="empty-box">你还没有订单，先去点几道菜吧</div>';
+        return;
+      }
+      const details = [];
+      for (const item of list) {
+        const detailResult = await request('/backend/api/order/detail/' + item.id);
+        if (detailResult.code === 200 && detailResult.data) details.push(detailResult.data);
+        else details.push(item);
+      }
+      await loadMyComments();
+      renderOrders(details);
+    } catch (e) {
+      orderContainer.innerHTML = '<div class="empty-box">订单加载失败</div>';
+      showMessage(pageMsg, 'error', '订单加载失败：' + e.message);
+    }
+  }
+  function renderOrders(list) {
+    orderContainer.innerHTML = `
+      <div class="order-card-list">
+        ${list.map(order => `
+          <div class="order-card">
+            <div class="order-card-head">
+              <div>
+                <div class="order-no">订单号：${esc(order.order_no || '')}</div>
+                <div class="subtle">收货人：${esc(order.consignee || '')}　手机号：${esc(order.phone || '')}</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+                <div class="order-amount">${yuan(order.total_amount)}</div>
+                <span class="${orderStatusClass(order.status)}">${orderStatusText(order.status)}</span>
+                ${Number(order.status) === 0 ? `<button class="pay-btn" data-id="${order.id}" data-action="pay">去支付</button>` : ''}
+              </div>
+            </div>
+            <div class="order-card-body">
+              <div class="order-meta">
+                <div class="meta-item"><label>收货地址</label><div>${esc(order.address || '')}</div></div>
+                <div class="meta-item"><label>备注</label><div>${esc(order.remark || '无')}</div></div>
+                <div class="meta-item"><label>支付时间</label><div>${esc(order.pay_time || '-')}</div></div>
+                <div class="meta-item"><label>完成时间</label><div>${esc(order.complete_time || '-')}</div></div>
+              </div>
+              <div class="detail-title">订单明细</div>
+              <div class="item-table-wrap">
+                <table>
+                  <thead><tr><th>序号</th><th>图片</th><th>菜品</th><th>单价</th><th>数量</th><th>小计</th><th>评价</th></tr></thead>
+                  <tbody>${renderItems(order.items || [], order)}</tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        `).join('')}
+      </div>`;
+
+    Array.from(orderContainer.querySelectorAll('button[data-action="pay"]')).forEach(btn => {
+      btn.addEventListener('click', async () => await payOrder(Number(btn.getAttribute('data-id'))));
+    });
+    Array.from(orderContainer.querySelectorAll('button[data-action="comment"]')).forEach(btn => {
+      btn.addEventListener('click', async () => {
+        await submitComment(Number(btn.getAttribute('data-order-id')), Number(btn.getAttribute('data-dish-id')), btn.getAttribute('data-dish-name') || '菜品');
+      });
+    });
+  }
+  function renderItems(items, order) {
+    if (!items.length) return '<tr><td colspan="7" style="text-align:center;color:#6b7280;">暂无明细</td></tr>';
+    return items.map((item, index) => {
+      const commentKey = String(order.id) + '_' + String(item.dish_id);
+      const alreadyCommented = commentedKeySet.has(commentKey);
+      const canComment = Number(order.status) === 5 && !alreadyCommented;
+      return `
+      <tr>
+        <td>${index + 1}</td>
+        <td><img class="item-thumb" src="http://localhost:8080/ssm-ordering-system-server${item.image || ''}" onerror="this.src='1.jpg'" alt="${esc(item.dish_name || '')}" /></td>
+        <td>${esc(item.dish_name || '')}</td>
+        <td>${yuan(item.price)}</td>
+        <td>${item.quantity ?? 0}</td>
+        <td>${yuan(item.amount)}</td>
+        <td>${canComment ? `<button class="secondary comment-btn" data-action="comment" data-order-id="${order.id}" data-dish-id="${item.dish_id}" data-dish-name="${esc(item.dish_name || '')}">评价</button>` : (alreadyCommented ? '<span class="subtle">已评价</span>' : '<span class="subtle">完成后可评</span>')}</td>
+      </tr>`;
+    }).join('');
+  }
+  function submitComment(orderId, dishId, dishName) {
+    currentCommentOrderId = orderId;
+    currentCommentDishId = dishId;
+    currentCommentDishName = dishName || '菜品';
+    commentDishNameEl.textContent = '正在评价：' + currentCommentDishName;
+    commentScoreEl.value = '5';
+    commentContentEl.value = '';
+    clearMessage(pageMsg);
+    commentModalMask.classList.add('show');
+    setTimeout(() => commentContentEl.focus(), 50);
+  }
+
+  function closeCommentModal() {
+    commentModalMask.classList.remove('show');
+    currentCommentOrderId = null;
+    currentCommentDishId = null;
+    currentCommentDishName = '';
+    commentContentEl.value = '';
+    commentScoreEl.value = '5';
+  }
+
+  async function submitCommentConfirm() {
+    const score = Number(commentScoreEl.value);
+    const content = commentContentEl.value.trim();
+
+    if (!Number.isInteger(score) || score < 1 || score > 5) {
+      showMessage(pageMsg, 'error', '评分必须是1到5之间的整数');
+      return;
+    }
+    if (!content) {
+      showMessage(pageMsg, 'error', '评价内容不能为空');
+      return;
+    }
+
+    try {
+      const body = new URLSearchParams({
+        orderId:String(currentCommentOrderId),
+        dishId:String(currentCommentDishId),
+        score:String(score),
+        content
+      }).toString();
+      const result = await request('/backend/api/comment/add', {
+        method:'POST',
+        headers:{ 'Content-Type':'application/x-www-form-urlencoded' },
+        body
+      });
+      if (result.code === 200) {
+        closeCommentModal();
+        showMessage(pageMsg, 'success', '评价成功');
+        await loadOrders();
+      } else {
+        showMessage(pageMsg, 'error', result.msg || '评价失败');
+      }
+    } catch (e) {
+      showMessage(pageMsg, 'error', '评价失败：' + e.message);
+    }
+  }
+  async function payOrder(id) {
+    if (!confirm('确认支付该订单吗？')) return;
+    try {
+      const body = new URLSearchParams({ id: String(id) }).toString();
+      const result = await request('/backend/api/order/pay', { method:'POST', headers:{ 'Content-Type':'application/x-www-form-urlencoded' }, body });
+      if (result.code === 200) { showMessage(pageMsg, 'success', '支付成功'); await loadOrders(); }
+      else showMessage(pageMsg, 'error', result.msg || '支付失败');
+    } catch (e) { showMessage(pageMsg, 'error', '支付失败：' + e.message); }
+  }
+  async function logout() {
+    try { await request('/backend/api/user/logout', { method: 'POST' }); } catch (e) {}
+    location.href = '/user-login.html';
+  }
+  document.getElementById('refreshBtn').addEventListener('click', loadOrders);
+  document.getElementById('logoutBtn').addEventListener('click', logout);
+  document.getElementById('backMenuBtn').addEventListener('click', () => { location.href = '/menu.html'; });
+  document.getElementById('cancelCommentBtn').addEventListener('click', closeCommentModal);
+  document.getElementById('confirmCommentBtn').addEventListener('click', submitCommentConfirm);
+  commentModalMask.addEventListener('click', function(e) {
+    if (e.target === commentModalMask) closeCommentModal();
+  });
+  init().catch(err => showMessage(pageMsg, 'error', '页面初始化失败：' + err.message));
+</script>
+</body>
+</html>

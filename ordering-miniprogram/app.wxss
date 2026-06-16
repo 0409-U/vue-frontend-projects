@@ -1,0 +1,95 @@
+page {
+  width: 100%;
+  min-height: 100%;
+  overflow-x: hidden;
+  background: #f6f7f9;
+  color: #1f2933;
+  font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+
+.page {
+  width: 100%;
+  padding: 24rpx;
+  box-sizing: border-box;
+  overflow-x: hidden;
+}
+
+.card {
+  background: #ffffff;
+  border-radius: 16rpx;
+  box-shadow: 0 8rpx 24rpx rgba(27, 38, 54, 0.06);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+}
+
+.between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.muted {
+  color: #7b8494;
+}
+
+.price {
+  color: #e54545;
+  font-weight: 700;
+}
+
+.primary-btn {
+  height: 84rpx;
+  line-height: 84rpx;
+  border-radius: 42rpx;
+  background: #e54545;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 30rpx;
+}
+
+.ghost-btn {
+  height: 72rpx;
+  line-height: 72rpx;
+  border-radius: 36rpx;
+  background: #fff5d8;
+  color: #8a5a00;
+  font-weight: 600;
+  font-size: 28rpx;
+}
+
+.small-btn {
+  min-width: 64rpx;
+  height: 56rpx;
+  line-height: 56rpx;
+  padding: 0 22rpx;
+  border-radius: 28rpx;
+  font-size: 26rpx;
+  background: #fff5d8;
+  color: #8a5a00;
+}
+
+button::after {
+  border: none;
+}
+
+input,
+textarea {
+  box-sizing: border-box;
+  width: 100%;
+  background: #f8fafc;
+  border-radius: 12rpx;
+  padding: 0 24rpx;
+  color: #1f2933;
+}
+
+input {
+  height: 82rpx;
+}
+
+textarea {
+  height: 144rpx;
+  padding-top: 22rpx;
+}

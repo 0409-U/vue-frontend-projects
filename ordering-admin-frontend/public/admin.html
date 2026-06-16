@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>后台管理中心 - 点餐系统</title>
+<link rel="stylesheet" href="/style.css" />
+<style>
+  :root{
+    --sidebar-bg:#0f172a;
+    --sidebar-text:#e5e7eb;
+    --sidebar-muted:#94a3b8;
+    --menu-hover:rgba(255,255,255,.08);
+    --menu-active:#2563eb;
+    --page-bg:#f5f7fb;
+    --header-bg:#ffffff;
+    --border:#e5e7eb;
+    --shadow:0 8px 24px rgba(15,23,42,.08);
+  }
+  *{ box-sizing:border-box; }
+  body{ margin:0; background:var(--page-bg); overflow:hidden; }
+  .layout{ display:flex; height:100vh; width:100vw; overflow:hidden; }
+  .sidebar{ width:240px; background:var(--sidebar-bg); color:var(--sidebar-text); display:flex; flex-direction:column; box-shadow:2px 0 16px rgba(15,23,42,.12); flex-shrink:0; }
+  .brand{ padding:22px 18px 18px; border-bottom:1px solid rgba(255,255,255,.08); }
+  .brand-title{ font-size:24px; font-weight:800; line-height:1.2; margin-bottom:8px; letter-spacing:.5px; }
+  .brand-subtitle{ font-size:13px; color:var(--sidebar-muted); line-height:1.6; }
+  .menu{ padding:16px 12px; display:flex; flex-direction:column; gap:8px; }
+  .menu-btn{ width:100%; border:none; background:transparent; color:var(--sidebar-text); text-align:left; padding:13px 14px; border-radius:12px; cursor:pointer; font-size:15px; transition:.2s ease; }
+  .menu-btn:hover{ background:var(--menu-hover); }
+  .menu-btn.active{ background:var(--menu-active); color:#fff; font-weight:700; }
+  .sidebar-footer{ margin-top:auto; padding:14px 18px 22px; color:var(--sidebar-muted); font-size:12px; line-height:1.6; }
+  .main{ flex:1; min-width:0; height:100vh; display:flex; flex-direction:column; overflow:hidden; }
+  .topbar{ height:76px; background:var(--header-bg); border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; padding:0 24px; box-shadow:var(--shadow); z-index:5; flex-shrink:0; }
+  .page-title{ font-size:24px; font-weight:800; color:#111827; margin-bottom:5px; }
+  .page-subtitle{ font-size:14px; color:#6b7280; }
+  .topbar-right{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  .current-user{ color:#374151; font-size:14px; white-space:nowrap; }
+  .ghost-btn{ border:1px solid var(--border); background:#fff; color:#111827; padding:10px 16px; border-radius:10px; cursor:pointer; font-size:14px; }
+  .ghost-btn:hover{ background:#f9fafb; }
+  .content{ flex:1; padding:18px; overflow:hidden; }
+  .frame-wrap{ width:100%; height:100%; background:#fff; border:1px solid var(--border); border-radius:16px; overflow:hidden; box-shadow:var(--shadow); }
+  .frame{ width:100%; height:100%; border:none; background:#fff; }
+  @media (max-width: 900px){
+    .sidebar{ width:200px; }
+    .topbar{ padding:12px 16px; height:auto; min-height:76px; align-items:flex-start; flex-direction:column; gap:10px; }
+    .content{ padding:12px; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-title">点餐后台</div>
+      <div class="brand-subtitle">菜品、分类、订单、用户与数据统计统一管理</div>
+    </div>
+
+    <nav class="menu" id="menu">
+      <button class="menu-btn active" data-page="dish.html" data-title="菜品管理" data-subtitle="查看、筛选、新增、编辑和删除菜品">菜品管理</button>
+      <button class="menu-btn" data-page="category.html" data-title="分类管理" data-subtitle="查看分类列表并维护分类信息">分类管理</button>
+      <button class="menu-btn" data-page="order.html" data-title="订单管理" data-subtitle="查看订单、筛选订单并查看订单详情">订单管理</button>
+      <button class="menu-btn" data-page="user.html" data-title="用户管理" data-subtitle="查看用户列表并管理状态和密码">用户管理</button>
+      <button class="menu-btn" data-page="comment.html" data-title="评论管理" data-subtitle="查看全部评论、按菜品筛选并删除违规评论">评论管理</button>
+      <button class="menu-btn" data-page="report.html" data-title="数据大屏" data-subtitle="查看订单概览、销售额和热销菜品排行">数据大屏</button>
+    </nav>
+
+
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="page-title" id="pageTitle">菜品管理</div>
+        <div class="page-subtitle" id="pageSubtitle">查看、筛选、新增、编辑和删除菜品</div>
+      </div>
+      <div class="topbar-right">
+        <div class="current-user">当前管理员：<span id="currentUser">加载中...</span></div>
+        <button class="ghost-btn" id="openCurrentBtn">新窗口打开当前页</button>
+        <button class="ghost-btn" id="logoutBtn">退出登录</button>
+      </div>
+    </header>
+
+    <section class="content">
+      <div class="frame-wrap">
+        <iframe id="contentFrame" class="frame" src="dish.html" title="后台内容区"></iframe>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script src="/app.js"></script>
+<script>
+  const frameEl = document.getElementById('contentFrame');
+  const currentUserEl = document.getElementById('currentUser');
+  const pageTitleEl = document.getElementById('pageTitle');
+  const pageSubtitleEl = document.getElementById('pageSubtitle');
+  const menuEl = document.getElementById('menu');
+  const openCurrentBtn = document.getElementById('openCurrentBtn');
+  const logoutBtn = document.getElementById('logoutBtn');
+
+  let currentPage = 'dish.html';
+
+  async function ensureLogin() {
+    try {
+      const result = await request('/backend/api/admin/current');
+      if (result.code !== 200 || !result.data) {
+        location.href = '/login.html';
+        return false;
+      }
+      currentUserEl.textContent = result.data.realName || result.data.username || '管理员';
+      return true;
+    } catch (e) {
+      location.href = '/login.html';
+      return false;
+    }
+  }
+
+  function setActiveButton(btn) {
+    Array.from(menuEl.querySelectorAll('.menu-btn')).forEach(item => item.classList.remove('active'));
+    btn.classList.add('active');
+  }
+
+  function switchPage(page, title, subtitle, btn) {
+    currentPage = page;
+    pageTitleEl.textContent = title;
+    pageSubtitleEl.textContent = subtitle;
+    frameEl.src = page;
+    if (btn) setActiveButton(btn);
+  }
+
+  function hideChildDuplicateHeader() {
+    try {
+      const doc = frameEl.contentDocument || frameEl.contentWindow.document;
+      if (!doc) return;
+
+      // 数据大屏是深色独立展示页，不能注入浅色背景，否则会变白、变淡。
+      if (currentPage === 'report.html') {
+        return;
+      }
+
+      const style = doc.createElement('style');
+      style.innerHTML = `
+        .container { margin:0 auto !important; padding:0 !important; width:min(1200px, calc(100% - 32px)) !important; }
+        .container > .card.header:first-child { display:none !important; }
+      `;
+      doc.head.appendChild(style);
+
+      const firstHeader = doc.querySelector('.container > .card.header:first-child');
+      if (firstHeader) firstHeader.style.display = 'none';
+    } catch (e) {}
+  }
+
+  menuEl.addEventListener('click', function (e) {
+    const btn = e.target.closest('.menu-btn');
+    if (!btn) return;
+    switchPage(
+      btn.getAttribute('data-page'),
+      btn.getAttribute('data-title') || '',
+      btn.getAttribute('data-subtitle') || '',
+      btn
+    );
+  });
+
+  openCurrentBtn.addEventListener('click', function () {
+    window.open('/' + currentPage, '_blank');
+  });
+
+  logoutBtn.addEventListener('click', async function () {
+    try {
+      await request('/backend/api/admin/logout', { method: 'POST' });
+    } catch (e) {}
+    location.href = '/login.html';
+  });
+
+  frameEl.addEventListener('load', function () {
+    hideChildDuplicateHeader();
+    const btn = menuEl.querySelector('.menu-btn.active');
+    if (btn) {
+      pageTitleEl.textContent = btn.getAttribute('data-title') || '';
+      pageSubtitleEl.textContent = btn.getAttribute('data-subtitle') || '';
+    }
+  });
+
+  (async function init() {
+    const ok = await ensureLogin();
+    if (!ok) return;
+  })();
+</script>
+</body>
+</html>

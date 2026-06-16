@@ -1,0 +1,45 @@
+.login-page {
+  min-height: 100vh;
+  padding: 92rpx 40rpx 40rpx;
+  box-sizing: border-box;
+  background: linear-gradient(180deg, #fff7d6 0%, #f6f7f9 48%);
+}
+
+.brand {
+  margin-bottom: 48rpx;
+}
+
+.brand-title {
+  color: #1f2933;
+  font-size: 52rpx;
+  font-weight: 800;
+}
+
+.brand-sub {
+  margin-top: 12rpx;
+  color: #697386;
+  font-size: 28rpx;
+}
+
+.login-card {
+  padding: 36rpx;
+}
+
+.field {
+  margin-bottom: 28rpx;
+}
+
+.label {
+  display: block;
+  margin-bottom: 14rpx;
+  color: #374151;
+  font-size: 28rpx;
+  font-weight: 600;
+}
+
+.tip {
+  margin-top: 26rpx;
+  text-align: center;
+  color: #7b8494;
+  font-size: 24rpx;
+}

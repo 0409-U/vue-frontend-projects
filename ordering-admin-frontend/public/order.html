@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>订单管理 - 点餐系统</title>
+<link rel="stylesheet" href="/style.css" />
+<style>
+  #modalMask.show {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  #modalMask .modal {
+    max-width: 1000px;
+    width: 96vw;
+    max-height: 88vh;
+    overflow-y: auto;
+  }
+  #modalMask .modal-head {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: #fff;
+    padding-bottom: 12px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="card header">
+    <div>
+      <div class="title">订单管理后台</div>
+      <div class="subtle">查看订单列表、筛选订单并查看订单详情</div>
+    </div>
+    <div class="topbar-right">
+      <div class="subtle">当前管理员：<span id="currentUser">加载中...</span></div>
+      <button class="ghost" id="logoutBtn">退出登录</button>
+    </div>
+  </div>
+
+  <div class="card toolbar">
+    <div class="field">
+      <label>关键词</label>
+      <input id="keyword" placeholder="订单号 / 收货人 / 手机号" />
+    </div>
+    <div class="field">
+      <label>用户ID</label>
+      <input id="userId" type="number" placeholder="例如 2（用于查某个用户的订单）" />
+    </div>
+    <div class="field">
+      <label>状态</label>
+      <select id="status">
+        <option value="">全部状态</option>
+        <option value="0">待支付</option>
+        <option value="1">已支付</option>
+        <option value="2">已接单</option>
+        <option value="3">制作中</option>
+        <option value="4">配送中</option>
+        <option value="5">已完成</option>
+      </select>
+    </div>
+    <div><button id="searchBtn">查询</button></div>
+    <div><button class="secondary" id="resetBtn">重置</button></div>
+  </div>
+
+  <div id="pageMsg" class="message"></div>
+
+  <div class="card table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>订单号</th>
+          <th>用户</th>
+          <th>收货人</th>
+          <th>手机号</th>
+          <th>总金额</th>
+          <th>状态</th>
+          <th>地址</th>
+          <th>支付时间</th>
+          <th>完成时间</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody id="orderTableBody"></tbody>
+    </table>
+    <div id="emptyBox" class="empty" style="display:none;">暂无数据</div>
+  </div>
+</div>
+
+<div class="modal-mask" id="modalMask">
+  <div class="card modal">
+    <div class="modal-head">
+      <div class="title" style="font-size:22px;" id="modalTitle">订单详情</div>
+      <button class="ghost" id="closeBtn">关闭</button>
+    </div>
+    <div id="modalMsg" class="message"></div>
+
+    <div class="modal-grid">
+      <div><label>订单号</label><input id="detailOrderNo" readonly /></div>
+      <div><label>用户</label><input id="detailUser" readonly /></div>
+      <div><label>收货人</label><input id="detailConsignee" readonly /></div>
+      <div><label>手机号</label><input id="detailPhone" readonly /></div>
+      <div><label>总金额</label><input id="detailAmount" readonly /></div>
+      <div><label>状态</label><input id="detailStatus" readonly /></div>
+      <div class="full"><label>收货地址</label><input id="detailAddress" readonly /></div>
+      <div class="full"><label>备注</label><textarea id="detailRemark" readonly></textarea></div>
+    </div>
+
+    <div style="margin-top:16px;">
+      <div class="title" style="font-size:18px;margin-bottom:10px;">订单明细</div>
+      <div class="table-wrap" style="padding:0;">
+        <table>
+          <thead>
+            <tr>
+              <th>序号</th>
+              <th>菜品ID</th>
+              <th>菜品名称</th>
+              <th>单价</th>
+              <th>数量</th>
+              <th>小计</th>
+              <th>图片</th>
+            </tr>
+          </thead>
+          <tbody id="detailItemBody"></tbody>
+        </table>
+        <div id="detailEmptyBox" class="empty" style="display:none;">暂无订单明细</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/app.js"></script>
+<script>
+  const pageMsg = document.getElementById('pageMsg');
+  const modalMsg = document.getElementById('modalMsg');
+  const tableBody = document.getElementById('orderTableBody');
+  const emptyBox = document.getElementById('emptyBox');
+  const currentUserEl = document.getElementById('currentUser');
+  const modalMask = document.getElementById('modalMask');
+  const detailItemBody = document.getElementById('detailItemBody');
+  const detailEmptyBox = document.getElementById('detailEmptyBox');
+
+  function esc(v) {
+    return String(v ?? '').replace(/[&<>\"]/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[s]));
+  }
+  function yuan(v) {
+    const n = Number(v);
+    return Number.isNaN(n) ? '¥0.00' : ('¥' + n.toFixed(2));
+  }
+  function formatTime(v) {
+    if (!v) return '';
+    try {
+      const d = new Date(v);
+      if (Number.isNaN(d.getTime())) return esc(v);
+      const pad = n => String(n).padStart(2, '0');
+      return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' +
+        pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+    } catch (e) { return esc(v); }
+  }
+  function orderStatusText(status) {
+    const map = {0:'待支付',1:'已支付',2:'已接单',3:'制作中',4:'配送中',5:'已完成'};
+    return map[Number(status)] || ('未知状态(' + esc(status) + ')');
+  }
+  function nextAction(status) {
+    const s = Number(status);
+    if (s === 1) return { text: '接单', status: 2 };
+    if (s === 2) return { text: '制作中', status: 3 };
+    if (s === 3) return { text: '配送', status: 4 };
+    if (s === 4) return { text: '完成', status: 5 };
+    return null;
+  }
+
+  async function init() {
+    await ensureLogin();
+    await loadOrders();
+  }
+  async function ensureLogin() {
+    const result = await request('/backend/api/admin/current');
+    if (result.code !== 200 || !result.data) { location.href = '/login.html'; return; }
+    currentUserEl.textContent = result.data.realName || result.data.username || '管理员';
+  }
+  function buildListUrl() {
+    const params = new URLSearchParams();
+    const keyword = document.getElementById('keyword').value.trim();
+    const userId = document.getElementById('userId').value.trim();
+    const status = document.getElementById('status').value;
+    if (keyword) params.set('keyword', keyword);
+    if (userId) params.set('userId', userId);
+    if (status !== '') params.set('status', status);
+    const query = params.toString();
+    return '/backend/api/admin/order/list' + (query ? ('?' + query) : '');
+  }
+  async function loadOrders() {
+    clearMessage(pageMsg);
+    try {
+      const result = await request(buildListUrl());
+      if (result.code !== 200) return showMessage(pageMsg, 'error', result.msg || '订单加载失败');
+      renderTable(result.data || []);
+    } catch (e) {
+      showMessage(pageMsg, 'error', '订单加载失败：' + e.message);
+    }
+  }
+  function renderTable(list) {
+    if (!list.length) { tableBody.innerHTML = ''; emptyBox.style.display = 'block'; return; }
+    emptyBox.style.display = 'none';
+    tableBody.innerHTML = list.map(item => {
+      const action = nextAction(item.status);
+      return `
+      <tr>
+        <td>${item.id ?? ''}</td>
+        <td>${esc(item.order_no)}</td>
+        <td>${esc(item.real_name || item.username || ('用户ID:' + item.user_id))}</td>
+        <td>${esc(item.consignee)}</td>
+        <td>${esc(item.phone)}</td>
+        <td>${yuan(item.total_amount)}</td>
+        <td><span class="badge">${orderStatusText(item.status)}</span></td>
+        <td>${esc(item.address)}</td>
+        <td>${formatTime(item.pay_time)}</td>
+        <td>${formatTime(item.complete_time)}</td>
+        <td>
+          <div class="actions">
+            <button class="secondary" data-id="${item.id}" data-action="detail">详情</button>
+            ${action ? `<button data-id="${item.id}" data-next-status="${action.status}" data-action="update-status">${action.text}</button>` : ''}
+          </div>
+        </td>
+      </tr>`;
+    }).join('');
+
+    Array.from(tableBody.querySelectorAll('button[data-action="detail"]')).forEach(btn => {
+      btn.addEventListener('click', () => openDetail(Number(btn.getAttribute('data-id'))));
+    });
+    Array.from(tableBody.querySelectorAll('button[data-action="update-status"]')).forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = Number(btn.getAttribute('data-id'));
+        const nextStatus = Number(btn.getAttribute('data-next-status'));
+        const text = btn.textContent.trim();
+        await updateOrderStatus(id, nextStatus, text);
+      });
+    });
+  }
+  async function updateOrderStatus(id, status, text) {
+    if (!confirm('确认执行“' + text + '”吗？')) return;
+    try {
+      const body = new URLSearchParams({ id: String(id), status: String(status) }).toString();
+      const result = await request('/backend/api/admin/order/update-status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body
+      });
+      if (result.code === 200) {
+        showMessage(pageMsg, 'success', '订单状态更新成功');
+        await loadOrders();
+      } else {
+        showMessage(pageMsg, 'error', result.msg || '订单状态更新失败');
+      }
+    } catch (e) {
+      showMessage(pageMsg, 'error', '订单状态更新失败：' + e.message);
+    }
+  }
+  async function openDetail(id) {
+    clearMessage(modalMsg);
+    try {
+      const result = await request('/backend/api/admin/order/detail/' + id);
+      if (result.code !== 200 || !result.data) {
+        showMessage(modalMsg, 'error', result.msg || '订单详情加载失败');
+        modalMask.classList.add('show');
+        return;
+      }
+      const data = result.data;
+      document.getElementById('detailOrderNo').value = data.order_no || '';
+      document.getElementById('detailUser').value = data.real_name || data.username || ('用户ID:' + (data.user_id || ''));
+      document.getElementById('detailConsignee').value = data.consignee || '';
+      document.getElementById('detailPhone').value = data.phone || '';
+      document.getElementById('detailAmount').value = yuan(data.total_amount);
+      document.getElementById('detailStatus').value = orderStatusText(data.status);
+      document.getElementById('detailAddress').value = data.address || '';
+      document.getElementById('detailRemark').value = data.remark || '';
+      renderDetailItems(data.items || []);
+      modalMask.classList.add('show');
+    } catch (e) {
+      showMessage(modalMsg, 'error', '订单详情加载失败：' + e.message);
+      modalMask.classList.add('show');
+    }
+  }
+  function renderDetailItems(items) {
+    if (!items.length) { detailItemBody.innerHTML = ''; detailEmptyBox.style.display = 'block'; return; }
+    detailEmptyBox.style.display = 'none';
+    detailItemBody.innerHTML = items.map((item, index) => `
+      <tr>
+        <td>${index + 1}</td>
+        <td>${item.dish_id ?? ''}</td>
+        <td>${esc(item.dish_name)}</td>
+        <td>${yuan(item.price)}</td>
+        <td>${item.quantity ?? 0}</td>
+        <td>${yuan(item.amount)}</td>
+        <td><img src="http://localhost:8080/ssm-ordering-system-server${item.image || ''}" onerror="this.src='1.jpg'" style="width:60px;height:60px;object-fit:cover;border-radius:6px;" /></td>
+      </tr>
+    `).join('');
+  }
+  function closeModal() { modalMask.classList.remove('show'); }
+  async function logout() {
+    try { await request('/backend/api/admin/logout', { method: 'POST' }); } catch (e) {}
+    location.href = '/login.html';
+  }
+
+  document.getElementById('searchBtn').addEventListener('click', loadOrders);
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    document.getElementById('keyword').value = '';
+    document.getElementById('userId').value = '';
+    document.getElementById('status').value = '';
+    loadOrders();
+  });
+  document.getElementById('closeBtn').addEventListener('click', closeModal);
+  document.getElementById('logoutBtn').addEventListener('click', logout);
+  init().catch(err => showMessage(pageMsg, 'error', '页面初始化失败：' + err.message));
+</script>
+</body>
+</html>

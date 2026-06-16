@@ -1,0 +1,93 @@
+<view class="page">
+  <view class="orders-head">
+    <view>
+      <view class="title">我的订单</view>
+      <view class="muted">查看订单状态和明细</view>
+    </view>
+    <button class="small-btn" bindtap="loadOrders">刷新</button>
+  </view>
+
+  <view wx:if="{{!orders.length}}" class="card empty-card">
+    <view>暂无订单</view>
+    <button class="ghost-btn" bindtap="goMenu">去点餐</button>
+  </view>
+
+  <view wx:for="{{orders}}" wx:key="id" class="card order-card">
+    <view class="between">
+      <view class="order-no">{{item.order_no || item.orderNo}}</view>
+      <view class="status status-{{item.status}}">{{item.statusText}}</view>
+    </view>
+    <view class="muted order-time">{{item.create_time || item.createTime || ''}}</view>
+    <view class="between amount-row">
+      <view class="muted">{{item.consignee}} · {{item.phone}}</view>
+      <view class="price">¥{{item.totalText}}</view>
+    </view>
+    <view class="button-row">
+      <button class="ghost-btn" data-id="{{item.id}}" bindtap="showDetail">查看明细</button>
+      <button wx:if="{{item.status === 0}}" class="primary-mini" data-id="{{item.id}}" bindtap="payOrder">模拟支付</button>
+    </view>
+  </view>
+
+  <view wx:if="{{detailVisible}}" class="mask" bindtap="closeDetail">
+    <view class="detail card" catchtap="noop">
+      <view class="between detail-head">
+        <view class="detail-title">订单明细</view>
+        <button class="small-btn" bindtap="closeDetail">关闭</button>
+      </view>
+      <view class="detail-section-title">菜品明细</view>
+      <view wx:for="{{detailItems}}" wx:key="id" class="detail-item">
+        <image class="detail-thumb" mode="aspectFill" src="{{item.imageUrl}}"></image>
+        <view class="detail-info">
+          <view class="detail-name">{{item.dish_name || item.dishName}}</view>
+          <view class="muted">x{{item.quantity}} · ¥{{item.priceText}}</view>
+        </view>
+        <view class="detail-side">
+          <view class="price">¥{{item.amountText}}</view>
+          <button wx:if="{{item.canComment}}" class="comment-btn" data-order-id="{{detailOrderId}}" data-dish-id="{{item.dishId}}" data-dish-name="{{item.dishName}}" bindtap="openComment">评价</button>
+          <view wx:elif="{{item.alreadyCommented}}" class="commented">已评价</view>
+        </view>
+      </view>
+      <view wx:if="{{!detailCanComment}}" class="comment-tip">订单完成后可以评价菜品</view>
+
+      <view class="detail-section-title order-info-title">订单信息</view>
+      <view class="detail-meta">
+        <view class="meta-box">
+          <text class="meta-label">桌号或地址</text>
+          <text>{{detailOrder.address || '-'}}</text>
+        </view>
+        <view class="meta-box">
+          <text class="meta-label">备注</text>
+          <text>{{detailOrder.remark || '无'}}</text>
+        </view>
+        <view class="meta-box">
+          <text class="meta-label">支付时间</text>
+          <text>{{detailOrder.payTime || '-'}}</text>
+        </view>
+        <view class="meta-box">
+          <text class="meta-label">完成时间</text>
+          <text>{{detailOrder.completeTime || '-'}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{commentVisible}}" class="mask comment-mask" bindtap="closeComment">
+    <view class="comment-panel card" catchtap="noop">
+      <view class="between comment-head">
+        <view>
+          <view class="detail-title">评价菜品</view>
+          <view class="muted comment-dish">{{commentTarget.dishName}}</view>
+        </view>
+        <button class="small-btn" bindtap="closeComment">关闭</button>
+      </view>
+
+      <view class="star-picker">
+        <text wx:for="{{scoreOptions}}" wx:key="*this" class="rating-star {{commentScore >= item ? 'active' : ''}}" data-score="{{item}}" bindtap="setScore">{{commentScore >= item ? '★' : '☆'}}</text>
+        <text class="score-label">{{commentScore}}分</text>
+      </view>
+
+      <textarea value="{{commentContent}}" maxlength="500" placeholder="写下你对这道菜的评价" bindinput="onCommentInput"></textarea>
+      <button class="primary-btn comment-submit" loading="{{commentSubmitting}}" bindtap="submitComment">提交评价</button>
+    </view>
+  </view>
+</view>

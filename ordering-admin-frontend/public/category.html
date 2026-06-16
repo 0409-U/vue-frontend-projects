@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>分类管理 - 点餐系统</title>
+<link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+<div class="container">
+  <div class="card header">
+    <div>
+      <div class="title">分类管理后台</div>
+      <div class="subtle">对接你当前运行中的 SSM 后端和 MySQL 数据</div>
+    </div>
+    <div class="topbar-right">
+      <div class="subtle">当前管理员：<span id="currentUser">加载中...</span></div>
+      <button class="ghost" id="logoutBtn">退出登录</button>
+    </div>
+  </div>
+
+  <div class="card toolbar">
+    <div class="field"><label>关键词</label><input id="keyword" placeholder="按分类名称搜索" /></div>
+    <div class="field">
+      <label>状态</label>
+      <select id="statusFilter">
+        <option value="">全部状态</option>
+        <option value="1">启用</option>
+        <option value="0">禁用</option>
+      </select>
+    </div>
+    <div><button id="searchBtn">查询</button></div>
+    <div><button class="secondary" id="resetBtn">重置</button></div>
+    <div><button id="addBtn">新增分类</button></div>
+  </div>
+
+  <div id="pageMsg" class="message"></div>
+
+  <div class="card table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>分类名称</th>
+          <th>排序</th>
+          <th>状态</th>
+          <th>创建时间</th>
+          <th>更新时间</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody id="categoryTableBody"></tbody>
+    </table>
+    <div id="emptyBox" class="empty" style="display:none;">暂无数据</div>
+  </div>
+</div>
+
+<div class="modal-mask" id="modalMask">
+  <div class="card modal">
+    <div class="modal-head">
+      <div class="title" style="font-size:22px;" id="modalTitle">新增分类</div>
+      <button class="ghost" id="closeBtn">关闭</button>
+    </div>
+    <div id="modalMsg" class="message"></div>
+    <div class="modal-grid">
+      <div>
+        <label>分类名称</label>
+        <input id="categoryName" placeholder="请输入分类名称" />
+      </div>
+      <div>
+        <label>排序</label>
+        <input id="categorySort" type="number" placeholder="例如 1" />
+      </div>
+      <div>
+        <label>状态</label>
+        <select id="categoryStatus">
+          <option value="1">启用</option>
+          <option value="0">禁用</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="ghost" id="cancelBtn">取消</button>
+      <button id="saveBtn">保存</button>
+    </div>
+  </div>
+</div>
+
+<script src="/app.js"></script>
+<script>
+  const pageMsg = document.getElementById('pageMsg');
+  const modalMsg = document.getElementById('modalMsg');
+  const tableBody = document.getElementById('categoryTableBody');
+  const emptyBox = document.getElementById('emptyBox');
+  const currentUserEl = document.getElementById('currentUser');
+  const modalMask = document.getElementById('modalMask');
+  const modalTitle = document.getElementById('modalTitle');
+
+  const form = {
+    name: document.getElementById('categoryName'),
+    sort: document.getElementById('categorySort'),
+    status: document.getElementById('categoryStatus')
+  };
+
+  let editingId = null;
+  let categoryList = [];
+
+  function esc(v) {
+    return String(v ?? '').replace(/[&<>"]/g, s => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;'
+    }[s]));
+  }
+
+  function formatTime(v) {
+    if (!v) return '';
+    try {
+      const d = new Date(v);
+      if (Number.isNaN(d.getTime())) return esc(v);
+      const pad = n => String(n).padStart(2, '0');
+      return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
+        ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+    } catch (e) {
+      return esc(v);
+    }
+  }
+
+  async function init() {
+    await ensureLogin();
+    await loadCategories();
+  }
+
+  async function ensureLogin() {
+    const result = await request('/backend/api/admin/current');
+    if (result.code !== 200 || !result.data) {
+      location.href = '/login.html';
+      return;
+    }
+    currentUserEl.textContent = result.data.realName || result.data.username || '管理员';
+  }
+
+  async function loadCategories() {
+    clearMessage(pageMsg);
+    try {
+      const result = await request('/backend/api/admin/category/list');
+      if (result.code !== 200) {
+        return showMessage(pageMsg, 'error', result.msg || '分类加载失败');
+      }
+
+      let list = result.data || [];
+      const keyword = document.getElementById('keyword').value.trim().toLowerCase();
+      const statusFilter = document.getElementById('statusFilter').value;
+
+      if (keyword) {
+        list = list.filter(item => String(item.name || '').toLowerCase().includes(keyword));
+      }
+      if (statusFilter !== '') {
+        list = list.filter(item => String(item.status) === statusFilter);
+      }
+
+      categoryList = list;
+      renderTable(list);
+    } catch (e) {
+      showMessage(pageMsg, 'error', '分类加载失败：' + e.message);
+    }
+  }
+
+  function renderTable(list) {
+    if (!list.length) {
+      tableBody.innerHTML = '';
+      emptyBox.style.display = 'block';
+      return;
+    }
+
+    emptyBox.style.display = 'none';
+    tableBody.innerHTML = list.map(item => `
+      <tr>
+        <td>${item.id ?? ''}</td>
+        <td>${esc(item.name)}</td>
+        <td>${item.sort ?? 0}</td>
+        <td><span class="badge ${Number(item.status) === 1 ? '' : 'off'}">${Number(item.status) === 1 ? '启用' : '禁用'}</span></td>
+        <td>${formatTime(item.createTime)}</td>
+        <td>${formatTime(item.updateTime)}</td>
+        <td>
+          <div class="actions">
+            <button class="secondary" data-id="${item.id}" data-action="edit">编辑</button>
+            <button class="danger" data-id="${item.id}" data-action="delete">删除</button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+
+    Array.from(tableBody.querySelectorAll('button[data-action="edit"]')).forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = Number(btn.getAttribute('data-id'));
+        const item = categoryList.find(x => Number(x.id) === id);
+        if (item) openEdit(item);
+      });
+    });
+
+    Array.from(tableBody.querySelectorAll('button[data-action="delete"]')).forEach(btn => {
+      btn.addEventListener('click', () => removeCategory(Number(btn.getAttribute('data-id'))));
+    });
+  }
+
+  function openAdd() {
+    editingId = null;
+    modalTitle.textContent = '新增分类';
+    form.name.value = '';
+    form.sort.value = '0';
+    form.status.value = '1';
+    clearMessage(modalMsg);
+    modalMask.classList.add('show');
+  }
+
+  function openEdit(item) {
+    editingId = item.id;
+    modalTitle.textContent = '编辑分类';
+    form.name.value = item.name ?? '';
+    form.sort.value = item.sort ?? 0;
+    form.status.value = item.status ?? 1;
+    clearMessage(modalMsg);
+    modalMask.classList.add('show');
+  }
+
+  function closeModal() {
+    modalMask.classList.remove('show');
+  }
+
+  function collectFormData() {
+    const payload = {
+      name: form.name.value.trim(),
+      sort: form.sort.value ? Number(form.sort.value) : 0,
+      status: form.status.value ? Number(form.status.value) : 0
+    };
+    if (editingId != null) payload.id = editingId;
+    return payload;
+  }
+
+  function validate(payload) {
+    if (!payload.name) return '分类名称不能为空';
+    if (Number.isNaN(payload.sort)) return '排序必须是数字';
+    return '';
+  }
+
+  async function saveCategory() {
+    clearMessage(modalMsg);
+    const payload = collectFormData();
+    const err = validate(payload);
+    if (err) return showMessage(modalMsg, 'error', err);
+
+    const url = editingId != null ? '/backend/api/admin/category/update' : '/backend/api/admin/category/save';
+
+    try {
+      const result = await request(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (result.code === 200) {
+        showMessage(pageMsg, 'success', result.msg || '保存成功');
+        closeModal();
+        await loadCategories();
+      } else {
+        showMessage(modalMsg, 'error', result.msg || '保存失败');
+      }
+    } catch (e) {
+      showMessage(modalMsg, 'error', '保存失败：' + e.message);
+    }
+  }
+
+  async function removeCategory(id) {
+    if (!confirm('确认删除这条分类吗？如果该分类下仍有关联菜品，删除可能失败。')) return;
+    try {
+      const result = await request('/backend/api/admin/category/delete/' + id, { method: 'POST' });
+      if (result.code === 200) {
+        showMessage(pageMsg, 'success', result.msg || '删除成功');
+        await loadCategories();
+      } else {
+        showMessage(pageMsg, 'error', result.msg || '删除失败');
+      }
+    } catch (e) {
+      showMessage(pageMsg, 'error', '删除失败：' + e.message);
+    }
+  }
+
+  async function logout() {
+    try {
+      await request('/backend/api/admin/logout', { method: 'POST' });
+    } catch (e) {}
+    location.href = '/login.html';
+  }
+
+  document.getElementById('searchBtn').addEventListener('click', loadCategories);
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    document.getElementById('keyword').value = '';
+    document.getElementById('statusFilter').value = '';
+    loadCategories();
+  });
+  document.getElementById('addBtn').addEventListener('click', openAdd);
+  document.getElementById('closeBtn').addEventListener('click', closeModal);
+  document.getElementById('cancelBtn').addEventListener('click', closeModal);
+  document.getElementById('saveBtn').addEventListener('click', saveCategory);
+  document.getElementById('logoutBtn').addEventListener('click', logout);
+
+  init().catch(err => showMessage(pageMsg, 'error', '页面初始化失败：' + err.message));
+</script>
+</body>
+</html>

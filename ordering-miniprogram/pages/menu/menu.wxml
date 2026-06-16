@@ -1,0 +1,58 @@
+<view class="page menu-page">
+  <view class="hero">
+    <view>
+      <view class="hero-title">今天想吃点什么</view>
+      <view class="hero-sub">菜品浏览、分类筛选、快速加入购物车</view>
+    </view>
+    <view class="cart-pill" bindtap="goCart">购物车 {{cartCount}}</view>
+  </view>
+
+  <view class="search-card card">
+    <input value="{{keyword}}" placeholder="搜索菜品名称" confirm-type="search" bindinput="onKeywordInput" bindconfirm="loadDishes" />
+    <button class="small-btn" bindtap="loadDishes">搜索</button>
+  </view>
+
+  <view class="content">
+    <scroll-view class="category-panel card" scroll-y enhanced="{{true}}" show-scrollbar="{{false}}">
+      <view wx:for="{{categories}}" wx:key="id" class="category-item {{currentCategoryId === item.id ? 'active' : ''}}" data-id="{{item.id}}" bindtap="selectCategory">
+        {{item.name}}
+      </view>
+    </scroll-view>
+
+    <scroll-view class="dish-panel" scroll-y enhanced="{{true}}" show-scrollbar="{{false}}">
+      <view wx:if="{{loading && !dishes.length}}" class="empty">正在加载菜品...</view>
+      <view wx:elif="{{!loading && !dishes.length}}" class="empty">暂无菜品</view>
+      <view wx:else class="dish-list">
+        <view wx:if="{{loading}}" class="list-loading">正在更新...</view>
+        <view wx:for="{{dishes}}" wx:key="id" class="dish-card card">
+          <image class="dish-image" mode="aspectFill" src="{{item.imageUrl}}"></image>
+          <view class="dish-info">
+            <view class="dish-name">{{item.name}}</view>
+            <view class="dish-desc">{{item.description || '暂无菜品描述'}}</view>
+            <view class="comment-summary">
+              <text class="comment-score">{{item.avgScoreText}}</text>
+              <text class="comment-count">{{item.commentCountText}}</text>
+            </view>
+            <view class="comment-list">
+              <view wx:for="{{item.comments}}" wx:for-item="comment" wx:key="index" class="comment-item">
+                <view class="comment-line">
+                  <text class="comment-user">{{comment.userName}}</text>
+                  <text class="comment-stars">{{comment.starText}}</text>
+                </view>
+                <view class="comment-content">{{comment.content}}</view>
+              </view>
+              <view wx:if="{{!item.comments.length}}" class="comment-empty">暂无用户评价</view>
+            </view>
+            <view class="dish-bottom">
+              <view class="dish-meta-block">
+                <view class="price">¥{{item.priceText}}</view>
+                <view class="muted stock">库存 {{item.stock || 0}} · 销量 {{item.sales || 0}}</view>
+              </view>
+              <button class="add-btn" data-id="{{item.id}}" bindtap="addToCart">加入</button>
+            </view>
+          </view>
+        </view>
+      </view>
+    </scroll-view>
+  </view>
+</view>

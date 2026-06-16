@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>数据大屏 - 点餐系统</title>
+<link rel="stylesheet" href="/style.css" />
+<style>
+body{background:linear-gradient(135deg,#0f172a,#1e293b,#0f172a);color:#e5e7eb}
+.container{width:min(1280px,calc(100% - 32px));}
+.screen-header{display:flex;justify-content:flex-end;align-items:center;gap:16px;margin-bottom:18px;color:#fff}
+.screen-title{font-size:30px;font-weight:800;letter-spacing:1px}
+.screen-subtitle{margin-top:6px;color:#cbd5e1;font-size:14px}
+.stat-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin-bottom:16px}
+.stat-card,.screen-panel{background:rgba(255,255,255,.08);border:1px solid rgba(148,163,184,.28);border-radius:18px;padding:18px;box-shadow:0 12px 30px rgba(0,0,0,.18);backdrop-filter:blur(8px)}
+.stat-label{color:#cbd5e1;font-size:13px;margin-bottom:10px}
+.stat-value{color:#fff;font-size:28px;font-weight:800;word-break:break-all}
+.panel-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:16px}
+.panel-title{font-size:20px;font-weight:700;color:#fff;margin-bottom:6px}
+.panel-subtitle{color:#cbd5e1;font-size:13px;margin-bottom:16px}
+.bar-list{display:flex;flex-direction:column;gap:14px}
+.bar-item{display:grid;grid-template-columns:130px 1fr 90px;align-items:center;gap:12px}
+.bar-name{color:#f8fafc;font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.bar-track{height:18px;border-radius:999px;background:rgba(15,23,42,.68);overflow:hidden;border:1px solid rgba(148,163,184,.18)}
+.bar-fill{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#38bdf8,#2563eb,#7c3aed);transition:width .5s ease}
+.bar-value{text-align:right;color:#fbbf24;font-weight:700}
+.rank-table{width:100%;min-width:0;border-collapse:collapse}
+.rank-table th,.rank-table td{border-bottom:1px solid rgba(148,163,184,.2);color:#e5e7eb;padding:12px 8px}
+.rank-table th{background:rgba(15,23,42,.42);color:#cbd5e1;position:static}
+.rank-no{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:999px;background:rgba(37,99,235,.28);color:#93c5fd;font-weight:700}
+.rank-no.top{background:rgba(251,191,36,.2);color:#fbbf24}
+.empty-screen{padding:50px 20px;text-align:center;color:#cbd5e1}
+@media (max-width:1100px){.stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.panel-grid{grid-template-columns:1fr}}
+@media (max-width:640px){.stat-grid{grid-template-columns:1fr}.bar-item{grid-template-columns:1fr}.bar-value{text-align:left}}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="screen-header">
+
+    <button id="refreshBtn">刷新数据</button>
+  </div>
+
+  <div id="pageMsg" class="message"></div>
+
+  <section class="stat-grid">
+    <div class="stat-card"><div class="stat-label">总订单数</div><div class="stat-value" id="totalOrders">0</div></div>
+    <div class="stat-card"><div class="stat-label">待支付订单</div><div class="stat-value" id="waitingPayOrders">0</div></div>
+    <div class="stat-card"><div class="stat-label">已支付及处理订单</div><div class="stat-value" id="paidOrders">0</div></div>
+    <div class="stat-card"><div class="stat-label">已完成订单</div><div class="stat-value" id="completedOrders">0</div></div>
+    <div class="stat-card"><div class="stat-label">销售总额</div><div class="stat-value" id="totalAmount">¥0.00</div></div>
+  </section>
+
+  <section class="panel-grid">
+    <div class="screen-panel">
+      <div class="panel-title">热销菜品柱状图</div>
+      <div class="panel-subtitle">按已支付及后续订单的菜品购买数量统计 TOP10</div>
+      <div id="barList" class="bar-list"></div>
+    </div>
+    <div class="screen-panel">
+      <div class="panel-title">热销菜品排行</div>
+      <div class="panel-subtitle">用于判断哪些菜更受顾客欢迎</div>
+      <table class="rank-table">
+        <thead><tr><th>排名</th><th>菜品</th><th>销量</th><th>销售额</th></tr></thead>
+        <tbody id="rankBody"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<script src="/app.js"></script>
+<script>
+const pageMsg=document.getElementById('pageMsg');
+function esc(v){return String(v??'').replace(/[&<>"]/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[s]));}
+function setText(id,text){document.getElementById(id).textContent=text;}
+async function loadDashboard(){
+  clearMessage(pageMsg);
+  try{
+    const summaryRes=await request('/backend/api/admin/report/summary');
+    const topDishRes=await request('/backend/api/admin/report/top-dish');
+    if(summaryRes.code!==200)return showMessage(pageMsg,'error',summaryRes.msg||'统计概览加载失败');
+    if(topDishRes.code!==200)return showMessage(pageMsg,'error',topDishRes.msg||'热销菜品加载失败');
+    renderSummary(summaryRes.data||{});
+    renderTopDish(topDishRes.data||[]);
+  }catch(e){showMessage(pageMsg,'error','数据大屏加载失败：'+e.message);}
+}
+function renderSummary(data){
+  setText('totalOrders',data.total_orders||0);
+  setText('waitingPayOrders',data.waiting_pay_orders||0);
+  setText('paidOrders',data.paid_orders||0);
+  setText('completedOrders',data.completed_orders||0);
+  setText('totalAmount',yuan(data.total_amount||0));
+}
+function renderTopDish(list){
+  const barList=document.getElementById('barList');
+  const rankBody=document.getElementById('rankBody');
+  if(!list.length){
+    barList.innerHTML='<div class="empty-screen">暂无销售数据，先完成几笔订单吧</div>';
+    rankBody.innerHTML='<tr><td colspan="4" style="text-align:center;color:#cbd5e1;">暂无数据</td></tr>';
+    return;
+  }
+  const maxSales=Math.max(...list.map(item=>Number(item.total_sales||0)),1);
+  barList.innerHTML=list.map(item=>{
+    const sales=Number(item.total_sales||0);
+    const percent=Math.max(4,Math.round(sales/maxSales*100));
+    return `<div class="bar-item"><div class="bar-name" title="${esc(item.dish_name||'')}">${esc(item.dish_name||'')}</div><div class="bar-track"><div class="bar-fill" style="width:${percent}%"></div></div><div class="bar-value">${sales} 份</div></div>`;
+  }).join('');
+  rankBody.innerHTML=list.map((item,index)=>`<tr><td><span class="rank-no ${index<3?'top':''}">${index+1}</span></td><td>${esc(item.dish_name||'')}</td><td>${Number(item.total_sales||0)}</td><td>${yuan(item.total_amount||0)}</td></tr>`).join('');
+}
+document.getElementById('refreshBtn').addEventListener('click',loadDashboard);
+loadDashboard();
+</script>
+</body>
+</html>

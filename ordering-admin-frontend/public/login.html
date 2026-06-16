@@ -1,0 +1,69 @@
+
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>管理员登录 - 点餐系统</title>
+<link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+<div class="login-wrap">
+  <div class="card login-card">
+    <h1>管理员登录</h1>
+    <div class="subtle">适配你当前后端环境：Tomcat + SSM + MySQL</div>
+    <div id="msg" class="message"></div>
+    <div class="form-row"><label>用户名</label><input id="username" value="admin" placeholder="请输入管理员用户名" /></div>
+    <div class="form-row"><label>密码</label><input id="password" type="password" value="123456" placeholder="请输入密码" /></div>
+    <button id="loginBtn" style="width:100%;">登录</button>
+    <p class="small" style="margin-top:14px;">默认测试账号：admin / 123456</p>
+  </div>
+</div>
+<script src="/app.js"></script>
+<script>
+const msgEl = document.getElementById('msg');
+const btn = document.getElementById('loginBtn');
+async function checkCurrent() {
+  try {
+    const result = await request('/backend/api/admin/current');
+    if (result && result.code === 200 && result.data) location.href = '/admin.html';
+  } catch (e) {}
+}
+async function login() {
+  clearMessage(msgEl);
+  btn.disabled = true;
+  btn.textContent = '登录中...';
+  const username = document.getElementById('username').value.trim();
+  const password = document.getElementById('password').value.trim();
+  if (!username || !password) {
+    showMessage(msgEl, 'error', '用户名和密码不能为空');
+    btn.disabled = false;
+    btn.textContent = '登录';
+    return;
+  }
+  try {
+    const body = new URLSearchParams({ username, password }).toString();
+    const result = await request('/backend/api/admin/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body
+    });
+    if (result.code === 200) {
+      showMessage(msgEl, 'success', result.msg || '登录成功');
+      setTimeout(() => location.href = '/admin.html', 500);
+    } else {
+      showMessage(msgEl, 'error', result.msg || '登录失败');
+    }
+  } catch (e) {
+    showMessage(msgEl, 'error', '登录失败：' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '登录';
+  }
+}
+btn.addEventListener('click', login);
+document.getElementById('password').addEventListener('keydown', (e) => { if (e.key === 'Enter') login(); });
+checkCurrent();
+</script>
+</body>
+</html>

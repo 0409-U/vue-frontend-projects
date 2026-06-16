@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>评论管理 - 点餐系统</title>
+<link rel="stylesheet" href="/style.css" />
+<style>
+  body{background:#f5f7fb;color:#111827}
+  .container{width:min(1200px,calc(100% - 32px));margin:0 auto;padding:22px 0 30px}
+  .header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+  .title{font-size:26px;font-weight:900;margin-bottom:6px}
+  .subtle{color:#6b7280}
+  .toolbar{display:grid;grid-template-columns:1fr 180px 120px;gap:12px;align-items:end;margin-bottom:16px}
+  .toolbar label{display:block;margin-bottom:6px;color:#374151;font-weight:700}
+  .toolbar select,.toolbar input{height:42px;border:1px solid #d1d5db;border-radius:10px;padding:0 12px;background:#fff}
+  button{border:none;border-radius:10px;padding:10px 16px;background:#2563eb;color:#fff;font-weight:800;cursor:pointer}
+  .secondary{background:#eef2ff;color:#1d4ed8}
+  .danger{background:#dc2626;color:#fff}
+  .card{background:#fff;border:1px solid #e5e7eb;border-radius:16px;box-shadow:0 8px 24px rgba(15,23,42,.08);padding:18px}
+  table{width:100%;border-collapse:collapse;background:#fff}
+  th,td{padding:12px 10px;border-bottom:1px solid #eef2f7;text-align:left;vertical-align:top}
+  th{background:#f8fafc;color:#374151;font-weight:900}
+  .score{color:#f59e0b;font-weight:900;white-space:nowrap}
+  .content{max-width:360px;line-height:1.6;word-break:break-all}
+  .message{margin-bottom:12px}
+  @media(max-width:800px){.toolbar{grid-template-columns:1fr}.container{width:min(100% - 20px,1200px)}}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="card header">
+    <div>
+      <div class="title">评论管理</div>
+      <div class="subtle">查看全部评论、按菜品筛选，并删除违规评论</div>
+    </div>
+    <button class="secondary" id="refreshBtn">刷新</button>
+  </div>
+
+  <div id="pageMsg" class="message"></div>
+
+  <div class="card">
+    <div class="toolbar">
+      <div>
+        <label>按菜品筛选</label>
+        <select id="dishFilter">
+          <option value="">全部菜品</option>
+        </select>
+      </div>
+      <div>
+        <button id="searchBtn" style="width:100%;">查询</button>
+      </div>
+      <div>
+        <button class="secondary" id="resetBtn" style="width:100%;">重置</button>
+      </div>
+    </div>
+
+    <div style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>菜品</th>
+            <th>用户</th>
+            <th>评分</th>
+            <th>评论内容</th>
+            <th>时间</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="commentTbody">
+          <tr><td colspan="7" style="text-align:center;color:#6b7280;">正在加载...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script src="/app.js"></script>
+<script>
+  const pageMsg = document.getElementById('pageMsg');
+  const dishFilter = document.getElementById('dishFilter');
+  const commentTbody = document.getElementById('commentTbody');
+
+  function esc(v){return String(v ?? '').replace(/[&<>"]/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[s]));}
+  function stars(score){
+    const n = Math.max(0, Math.min(5, Number(score || 0)));
+    return '★★★★★'.slice(0,n) + '☆☆☆☆☆'.slice(0,5-n);
+  }
+  function userName(row){return row.real_name || row.username || ('用户' + (row.user_id || ''));}
+
+  async function init(){
+    await loadDishes();
+    await loadComments();
+  }
+
+  async function loadDishes(){
+    try{
+      const result = await request('/backend/api/dish/list');
+      if(result.code === 200){
+        const options = ['<option value="">全部菜品</option>'].concat((result.data || []).map(d => `<option value="${d.id}">${esc(d.name)}</option>`));
+        dishFilter.innerHTML = options.join('');
+      }
+    }catch(e){}
+  }
+
+  function buildCommentUrl(){
+    const dishId = dishFilter.value;
+    return '/backend/api/comment/admin/list' + (dishId ? ('?dishId=' + encodeURIComponent(dishId)) : '');
+  }
+
+  async function loadComments(){
+    clearMessage(pageMsg);
+    commentTbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#6b7280;">正在加载...</td></tr>';
+    try{
+      const result = await request(buildCommentUrl());
+      if(result.code !== 200){
+        commentTbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#ef4444;">评论加载失败</td></tr>';
+        return showMessage(pageMsg,'error',result.msg || '评论加载失败');
+      }
+      renderComments(result.data || []);
+    }catch(e){
+      commentTbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#ef4444;">评论加载失败</td></tr>';
+      showMessage(pageMsg,'error','评论加载失败：' + e.message);
+    }
+  }
+
+  function renderComments(list){
+    if(!list.length){
+      commentTbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#6b7280;">暂无评论</td></tr>';
+      return;
+    }
+    commentTbody.innerHTML = list.map(row => `
+      <tr>
+        <td>${row.id}</td>
+        <td>${esc(row.dish_name || '')}</td>
+        <td>${esc(userName(row))}</td>
+        <td><span class="score">${stars(row.score)}</span><br><span class="subtle">${row.score}分</span></td>
+        <td class="content">${esc(row.content || '')}</td>
+        <td>${esc(row.create_time || '')}</td>
+        <td><button class="danger" data-id="${row.id}">删除</button></td>
+      </tr>
+    `).join('');
+
+    Array.from(commentTbody.querySelectorAll('button[data-id]')).forEach(btn=>{
+      btn.addEventListener('click', async()=>{
+        await deleteComment(btn.getAttribute('data-id'));
+      });
+    });
+  }
+
+  async function deleteComment(id){
+    if(!confirm('确认删除这条评论吗？')) return;
+    try{
+      const body = new URLSearchParams({id:String(id)}).toString();
+      const result = await request('/backend/api/comment/admin/delete', {
+        method:'POST',
+        headers:{'Content-Type':'application/x-www-form-urlencoded'},
+        body
+      });
+      if(result.code === 200){
+        showMessage(pageMsg,'success','删除成功');
+        await loadComments();
+      }else{
+        showMessage(pageMsg,'error',result.msg || '删除失败');
+      }
+    }catch(e){
+      showMessage(pageMsg,'error','删除失败：' + e.message);
+    }
+  }
+
+  document.getElementById('searchBtn').addEventListener('click', loadComments);
+  document.getElementById('refreshBtn').addEventListener('click', loadComments);
+  document.getElementById('resetBtn').addEventListener('click', async()=>{dishFilter.value=''; await loadComments();});
+
+  init().catch(err => showMessage(pageMsg,'error','页面初始化失败：' + err.message));
+</script>
+</body>
+</html>

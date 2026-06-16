@@ -1,0 +1,21 @@
+<view class="login-page">
+  <view class="brand">
+    <view class="brand-title">校园点餐</view>
+    <view class="brand-sub">扫码式移动点餐用户端</view>
+  </view>
+
+  <view class="card login-card">
+    <view class="field">
+      <text class="label">用户名</text>
+      <input value="{{username}}" placeholder="请输入用户名" bindinput="onUsernameInput" />
+    </view>
+
+    <view class="field">
+      <text class="label">密码</text>
+      <input value="{{password}}" password placeholder="请输入密码" bindinput="onPasswordInput" />
+    </view>
+
+    <button class="primary-btn" loading="{{loading}}" bindtap="login">登录</button>
+    <view class="tip">默认测试账号：zhangsan / 123456</view>
+  </view>
+</view>

@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>用户管理 - 点餐系统</title>
+<link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+<div class="container">
+  <div class="card header">
+    <div>
+      <div class="title">用户管理后台</div>
+      <div class="subtle">查看用户列表、启用禁用账号并重置用户密码</div>
+    </div>
+    <div class="topbar-right">
+      <div class="subtle">当前管理员：<span id="currentUser">加载中...</span></div>
+      <button class="ghost" id="logoutBtn">退出登录</button>
+    </div>
+  </div>
+
+  <div class="card toolbar">
+    <div class="field">
+      <label>关键词</label>
+      <input id="keyword" placeholder="用户名 / 姓名 / 手机号 / 地址" />
+    </div>
+    <div class="field">
+      <label>角色</label>
+      <select id="roleFilter">
+        <option value="">全部角色</option>
+        <option value="1">管理员</option>
+        <option value="0">普通用户</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>状态</label>
+      <select id="statusFilter">
+        <option value="">全部状态</option>
+        <option value="1">正常</option>
+        <option value="0">禁用</option>
+      </select>
+    </div>
+    <div><button id="searchBtn">查询</button></div>
+    <div><button class="secondary" id="resetBtn">重置</button></div>
+    <div><button class="secondary" id="initMd5Btn">批量初始化MD5</button></div>
+  </div>
+
+  <div id="pageMsg" class="message"></div>
+
+  <div class="card table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>用户名</th>
+          <th>姓名</th>
+          <th>手机号</th>
+          <th>地址</th>
+          <th>角色</th>
+          <th>状态</th>
+          <th>创建时间</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody id="userTableBody"></tbody>
+    </table>
+    <div id="emptyBox" class="empty" style="display:none;">暂无数据</div>
+  </div>
+</div>
+
+<script src="/app.js"></script>
+<script>
+  const pageMsg = document.getElementById('pageMsg');
+  const tableBody = document.getElementById('userTableBody');
+  const emptyBox = document.getElementById('emptyBox');
+  const currentUserEl = document.getElementById('currentUser');
+
+  let userList = [];
+  let currentAdmin = null;
+
+  function esc(v) {
+    return String(v ?? '').replace(/[&<>"]/g, s => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;'
+    }[s]));
+  }
+
+  function formatTime(v) {
+    if (!v) return '';
+    try {
+      const d = new Date(v);
+      if (Number.isNaN(d.getTime())) return esc(v);
+      const pad = n => String(n).padStart(2, '0');
+      return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
+        ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+    } catch (e) {
+      return esc(v);
+    }
+  }
+
+  function roleText(role) {
+    return Number(role) === 1 ? '管理员' : '普通用户';
+  }
+
+  function statusText(status) {
+    return Number(status) === 1 ? '正常' : '禁用';
+  }
+
+  function getFilteredList() {
+    const keyword = document.getElementById('keyword').value.trim().toLowerCase();
+    const roleFilter = document.getElementById('roleFilter').value;
+    const statusFilter = document.getElementById('statusFilter').value;
+
+    return userList.filter(item => {
+      const hitKeyword = !keyword || [
+        item.username,
+        item.realName,
+        item.phone,
+        item.address
+      ].some(v => String(v || '').toLowerCase().includes(keyword));
+
+      const hitRole = roleFilter === '' || String(item.role) === roleFilter;
+      const hitStatus = statusFilter === '' || String(item.status) === statusFilter;
+      return hitKeyword && hitRole && hitStatus;
+    });
+  }
+
+  async function init() {
+    await ensureLogin();
+    await loadUsers();
+  }
+
+  async function ensureLogin() {
+    const result = await request('/backend/api/admin/current');
+    if (result.code !== 200 || !result.data) {
+      location.href = '/login.html';
+      return;
+    }
+    currentAdmin = result.data;
+    currentUserEl.textContent = result.data.realName || result.data.username || '管理员';
+  }
+
+  async function loadUsers() {
+    clearMessage(pageMsg);
+    try {
+      const result = await request('/backend/api/admin/user/list');
+      if (result.code !== 200) {
+        return showMessage(pageMsg, 'error', result.msg || '用户加载失败');
+      }
+      userList = result.data || [];
+      renderTable(getFilteredList());
+    } catch (e) {
+      showMessage(pageMsg, 'error', '用户加载失败：' + e.message);
+    }
+  }
+
+  function renderTable(list) {
+    if (!list.length) {
+      tableBody.innerHTML = '';
+      emptyBox.style.display = 'block';
+      return;
+    }
+
+    emptyBox.style.display = 'none';
+    tableBody.innerHTML = list.map(item => {
+      const isCurrentAdmin = currentAdmin && Number(currentAdmin.id) === Number(item.id);
+      return `
+        <tr>
+          <td>${item.id ?? ''}</td>
+          <td>${esc(item.username)}</td>
+          <td>${esc(item.realName)}</td>
+          <td>${esc(item.phone)}</td>
+          <td>${esc(item.address)}</td>
+          <td><span class="badge">${roleText(item.role)}</span></td>
+          <td><span class="badge ${Number(item.status) === 1 ? '' : 'off'}">${statusText(item.status)}</span></td>
+          <td>${formatTime(item.createTime)}</td>
+          <td>
+            <div class="actions">
+              <button class="secondary" data-id="${item.id}" data-action="toggle-status">${Number(item.status) === 1 ? '禁用' : '启用'}</button>
+              <button class="danger" data-id="${item.id}" data-action="reset-password">重置密码</button>
+              ${isCurrentAdmin ? '<span class="subtle">当前登录</span>' : ''}
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    Array.from(tableBody.querySelectorAll('button[data-action="toggle-status"]')).forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = Number(btn.getAttribute('data-id'));
+        const item = userList.find(x => Number(x.id) === id);
+        if (item) toggleStatus(item);
+      });
+    });
+
+    Array.from(tableBody.querySelectorAll('button[data-action="reset-password"]')).forEach(btn => {
+      btn.addEventListener('click', () => resetPassword(Number(btn.getAttribute('data-id'))));
+    });
+  }
+
+  async function toggleStatus(user) {
+    const targetStatus = Number(user.status) === 1 ? 0 : 1;
+    const actionText = targetStatus === 1 ? '启用' : '禁用';
+    if (!confirm('确认' + actionText + '用户【' + (user.realName || user.username || user.id) + '】吗？')) return;
+
+    try {
+      const params = new URLSearchParams();
+      params.set('id', user.id);
+      params.set('status', targetStatus);
+      const result = await request('/backend/api/admin/user/status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+        body: params.toString()
+      });
+      if (result.code === 200) {
+        showMessage(pageMsg, 'success', result.msg || (actionText + '成功'));
+        await loadUsers();
+      } else {
+        showMessage(pageMsg, 'error', result.msg || (actionText + '失败'));
+      }
+    } catch (e) {
+      showMessage(pageMsg, 'error', actionText + '失败：' + e.message);
+    }
+  }
+
+  async function resetPassword(id) {
+    if (!confirm('确认将该用户密码重置为 123456 吗？')) return;
+
+    try {
+      const params = new URLSearchParams();
+      params.set('id', id);
+      const result = await request('/backend/api/admin/user/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+        body: params.toString()
+      });
+      if (result.code === 200) {
+        showMessage(pageMsg, 'success', (result.msg || '密码重置成功') + '（默认密码：123456）');
+      } else {
+        showMessage(pageMsg, 'error', result.msg || '密码重置失败');
+      }
+    } catch (e) {
+      showMessage(pageMsg, 'error', '密码重置失败：' + e.message);
+    }
+  }
+
+  async function initMd5Passwords() {
+    if (!confirm('确认执行批量初始化 MD5 吗？该操作会把非32位密码统一转成 MD5。')) return;
+    try {
+      const result = await request('/backend/api/admin/init-md5-password', { method: 'POST' });
+      if (result.code === 200) {
+        showMessage(pageMsg, 'success', (result.msg || '初始化成功') + '，处理数量：' + (result.data ?? 0));
+        await loadUsers();
+      } else {
+        showMessage(pageMsg, 'error', result.msg || '初始化失败');
+      }
+    } catch (e) {
+      showMessage(pageMsg, 'error', '初始化失败：' + e.message);
+    }
+  }
+
+  async function logout() {
+    try {
+      await request('/backend/api/admin/logout', { method: 'POST' });
+    } catch (e) {}
+    location.href = '/login.html';
+  }
+
+  document.getElementById('searchBtn').addEventListener('click', () => renderTable(getFilteredList()));
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    document.getElementById('keyword').value = '';
+    document.getElementById('roleFilter').value = '';
+    document.getElementById('statusFilter').value = '';
+    renderTable(userList);
+  });
+  document.getElementById('initMd5Btn').addEventListener('click', initMd5Passwords);
+  document.getElementById('logoutBtn').addEventListener('click', logout);
+
+  init().catch(err => showMessage(pageMsg, 'error', '页面初始化失败：' + err.message));
+</script>
+</body>
+</html>
